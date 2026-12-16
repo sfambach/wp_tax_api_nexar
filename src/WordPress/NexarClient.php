@@ -49,15 +49,11 @@ final class NexarClient
     public function search(string $query): array
     {
         $body   = NexarSearch::request($query);
-        $cache  = 'taxnexar_s_' . md5((string) wp_json_encode($body['variables']));
+        $cache  = self::cacheKey($query);
         $answer = get_transient($cache);
 
         if (! is_array($answer)) {
-            $answer = self::decoded($this->transport->send(new HttpRequest('POST', NexarSearch::GRAPHQL, [
-                'Content-Type'  => 'application/json',
-                'Accept'        => 'application/json',
-                'Authorization' => 'Bearer ' . $this->token(),
-            ], (string) wp_json_encode($body))));
+            $answer = $this->ask($body);
             $offers = NexarSearch::offers($answer, $this->off);
             set_transient($cache, $answer, self::CACHE);
             self::remember(NexarSearch::sellers($answer));
@@ -66,6 +62,63 @@ final class NexarClient
         }
 
         return NexarSearch::offers($answer, $this->off);
+    }
+
+    /**
+     * Stefan 16.12. «längere BOM»: the numbers not kept yet asked in BOM calls of {@see NexarSearch::BATCH}, each answer kept
+     * as if searched alone — the searches per position that follow are then answered from the cache.
+     *
+     * @param list<string> $queries
+     * @return int numbers asked
+     */
+    public function prefetch(array $queries): int
+    {
+        $open = [];
+
+        foreach ($queries as $query) {
+            $query = trim((string) $query);
+
+            if ($query !== '' && ! is_array(get_transient(self::cacheKey($query)))) {
+                $open[mb_strtolower($query)] = $query;
+            }
+        }
+
+        $asked = 0;
+
+        foreach (array_chunk(array_values($open), NexarSearch::BATCH) as $chunk) {
+            $answers = NexarSearch::matchAnswers($this->ask(NexarSearch::matchRequest($chunk)));
+
+            foreach ($chunk as $query) {
+                $answer = $answers[$query] ?? null;
+
+                if ($answer !== null) {
+                    set_transient(self::cacheKey($query), $answer, self::CACHE);
+                    self::remember(NexarSearch::sellers($answer));
+                }
+            }
+
+            $asked += count($chunk);
+        }
+
+        return $asked;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    private function ask(array $body): array
+    {
+        return self::decoded($this->transport->send(new HttpRequest('POST', NexarSearch::GRAPHQL, [
+            'Content-Type'  => 'application/json',
+            'Accept'        => 'application/json',
+            'Authorization' => 'Bearer ' . $this->token(),
+        ], (string) wp_json_encode($body))));
+    }
+
+    private static function cacheKey(string $query): string
+    {
+        return 'taxnexar_s_' . md5((string) wp_json_encode(NexarSearch::request($query)['variables']));
     }
 
     /** @return list<string> the distributors met so far */

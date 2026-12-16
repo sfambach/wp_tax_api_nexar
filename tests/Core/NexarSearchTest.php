@@ -83,6 +83,38 @@ final class NexarSearchTest extends TestCase
         NexarSearch::offers(['data' => null, 'errors' => [['message' => 'Monthly part limit reached']]]);
     }
 
+    public function testABomMatchAsksEachNumberOnceUnderItsOwnReference(): void
+    {
+        $request = NexarSearch::matchRequest([' BC547C ', 'LM317T', 'BC547C', '', ...array_map(static fn (int $i): string => 'R' . $i, range(1, 30))]);
+
+        self::assertSame('TaxmodMatch', $request['operationName']);
+        self::assertStringContainsString('supMultiMatch(queries: $queries', $request['query']);
+        self::assertStringContainsString('fragment TaxmodPart on SupPart', $request['query']);
+        self::assertCount(NexarSearch::BATCH, $request['variables']['queries']);
+        self::assertSame(['mpnOrSku' => 'BC547C', 'limit' => 3, 'reference' => 'BC547C'], $request['variables']['queries'][0]);
+        self::assertSame('LM317T', $request['variables']['queries'][1]['mpnOrSku']);
+
+        $this->expectException(NexarApiError::class);
+        NexarSearch::matchRequest([' ']);
+    }
+
+    public function testABomAnswerSplitsIntoSingleSearchAnswers(): void
+    {
+        $part    = $this->fixture()['data']['supSearch']['results'][0]['part'];
+        $answers = NexarSearch::matchAnswers(['data' => ['supMultiMatch' => [
+            ['reference' => 'BC547C', 'error' => null, 'parts' => [$part]],
+            ['reference' => 'XYZ123', 'error' => null, 'parts' => []],
+            ['reference' => 'BAD', 'error' => 'invalid query', 'parts' => []],
+        ]]]);
+
+        self::assertSame(['BC547C', 'XYZ123'], array_keys($answers));
+        self::assertSame(['Mouser', 'DigiKey', 'Farnell'], array_column(NexarSearch::offers($answers['BC547C']), 'merchant'));
+        self::assertSame([], NexarSearch::offers($answers['XYZ123']));
+
+        $this->expectExceptionMessage('refused: Monthly part limit reached');
+        NexarSearch::matchAnswers(['data' => null, 'errors' => [['message' => 'Monthly part limit reached']]]);
+    }
+
     public function testTheTokenAndItsLifetime(): void
     {
         self::assertSame(['abc', 86400], NexarSearch::token(['access_token' => 'abc', 'expires_in' => 86400, 'token_type' => 'Bearer']));

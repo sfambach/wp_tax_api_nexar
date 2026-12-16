@@ -18,7 +18,8 @@ Nexar (Octopart) connection for the [Taxonomy Modeller](https://github.com/sfamb
 - **Quota:** Nexar's plans count matched parts a month (Standard 2000). A search asks for 3 parts and is kept for a day; every
   call goes through the modeller's limited HTTP port (D-1713: at most 1 call a second and 21 a day — the daily token plus 20
   searches, 60 parts). The access token is kept for its day.
-- **Not yet:** BOM matching (`supMultiMatch`), cart and orders.
+- **BOM:** when Taxmod Stock asks a shop for a whole demand, it first names all numbers (action `taxmod_supplier_offers_prefetch`); the module asks them in `supMultiMatch` calls of 20 and keeps each answer as if searched alone — a BOM of 30 lines takes 2 calls instead of 30 (Nexar still counts every part).
+- **Not yet:** cart and orders.
 
 Every shop connection is a module of its own (D-1006,
 [concept](https://github.com/sfambach/wp-taxonomy-modeler/blob/main/docs/pakete/import/module-schnitt.md)).

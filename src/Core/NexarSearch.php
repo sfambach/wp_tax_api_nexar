@@ -39,32 +39,48 @@ final class NexarSearch
     /** Nexar's spelling → the name the shop has in the register, so the offer lands in that shop's column. */
     private const NAMES = ['digi-key' => 'DigiKey', 'digi-key electronics' => 'DigiKey', 'mouser electronics' => 'Mouser', 'tme' => 'TME', 'transfer multisort elektronik' => 'TME'];
 
-    private const QUERY = <<<'GQL'
-query TaxmodOffers($q: String!, $country: String!, $currency: String!, $limit: Int!) {
-  supSearch(q: $q, country: $country, currency: $currency, limit: $limit) {
-    results {
-      part {
-        mpn
-        shortDescription
-        manufacturer { name }
-        sellers(authorizedOnly: true) {
-          company { name }
-          offers {
-            sku
-            inventoryLevel
-            moq
-            multipackQuantity
-            packaging
-            clickUrl
-            prices { quantity price currency }
-          }
-        }
-      }
+    /** What is read of a part, the same for the single search and the BOM match. */
+    private const PART = <<<'GQL'
+fragment TaxmodPart on SupPart {
+  mpn
+  shortDescription
+  manufacturer { name }
+  sellers(authorizedOnly: true) {
+    company { name }
+    offers {
+      sku
+      inventoryLevel
+      moq
+      multipackQuantity
+      packaging
+      clickUrl
+      prices { quantity price currency }
     }
   }
 }
 GQL;
 
+    private const QUERY = <<<'GQL'
+query TaxmodOffers($q: String!, $country: String!, $currency: String!, $limit: Int!) {
+  supSearch(q: $q, country: $country, currency: $currency, limit: $limit) {
+    results { part { ...TaxmodPart } }
+  }
+}
+GQL;
+
+    /** Stefan 16.12. «längere BOM»: many numbers in one call; Nexar still counts every part matched. */
+    private const MATCH = <<<'GQL'
+query TaxmodMatch($queries: [SupPartMatchQuery!]!, $country: String!, $currency: String!) {
+  supMultiMatch(queries: $queries, country: $country, currency: $currency) {
+    reference
+    error
+    parts { ...TaxmodPart }
+  }
+}
+GQL;
+
+    /** Numbers per BOM call; a longer BOM takes several. */
+    public const BATCH = 20;
     /** @return array{query: string, variables: array<string, mixed>, operationName: string} the GraphQL body of a search */
     public static function request(string $query, string $country = 'DE', string $currency = 'EUR'): array
     {
@@ -74,7 +90,59 @@ GQL;
             throw NexarApiError::emptyQuery();
         }
 
-        return ['query' => self::QUERY, 'variables' => ['q' => $query, 'country' => $country, 'currency' => $currency, 'limit' => self::PARTS], 'operationName' => 'TaxmodOffers'];
+        return ['query' => self::QUERY . "\n" . self::PART, 'variables' => ['q' => $query, 'country' => $country, 'currency' => $currency, 'limit' => self::PARTS], 'operationName' => 'TaxmodOffers'];
+    }
+
+    /**
+     * The GraphQL body of a BOM match: each number by maker or distributor number, at most {@see BATCH}; the number itself
+     * is the reference its answer comes back under.
+     *
+     * @param list<string> $queries
+     * @return array{query: string, variables: array<string, mixed>, operationName: string}
+     */
+    public static function matchRequest(array $queries, string $country = 'DE', string $currency = 'EUR'): array
+    {
+        $queries = array_slice(array_values(array_unique(array_filter(array_map('trim', $queries), static fn (string $q): bool => $q !== ''))), 0, self::BATCH);
+
+        if ($queries === []) {
+            throw NexarApiError::emptyQuery();
+        }
+
+        return ['query' => self::MATCH . "\n" . self::PART, 'variables' => [
+            'queries'  => array_map(static fn (string $q): array => ['mpnOrSku' => $q, 'limit' => self::PARTS, 'reference' => $q], $queries),
+            'country'  => $country,
+            'currency' => $currency,
+        ], 'operationName' => 'TaxmodMatch'];
+    }
+
+    /**
+     * A BOM match split back into one answer per number, shaped like a single search's, so it is kept and read as one.
+     * A number Nexar matched nothing for gets an empty answer: asked, nothing found.
+     *
+     * @param array<string, mixed> $answer
+     * @return array<string, array<string, mixed>> number => answer
+     */
+    public static function matchAnswers(array $answer): array
+    {
+        $matches = $answer['data']['supMultiMatch'] ?? null;
+
+        if (! is_array($matches)) {
+            throw NexarApiError::refused(self::errorText($answer) ?? 'no results');
+        }
+
+        $out = [];
+
+        foreach ($matches as $match) {
+            $reference = is_array($match) ? trim((string) ($match['reference'] ?? '')) : '';
+
+            if ($reference === '' || (is_string($match['error'] ?? null) && trim($match['error']) !== '')) {
+                continue;
+            }
+
+            $out[$reference] = ['data' => ['supSearch' => ['results' => array_map(static fn (mixed $part): array => ['part' => $part], array_values(array_filter((array) ($match['parts'] ?? []), 'is_array')))]]];
+        }
+
+        return $out;
     }
 
     /** @return array<string, string> the form of the token call */
