@@ -19,7 +19,7 @@ use TaxApiNexar\Core\NexarSearch;
  */
 final class Plugin
 {
-    public const VERSION = '0.0.2';
+    public const VERSION = '0.0.3';
     /**
      * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot
      * drift. A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
@@ -28,6 +28,8 @@ final class Plugin
     public const TAB     = 'nexar';
     /** The distributors switched off in the checklist; absent until first saved, then {@see NexarSearch::OFF}. Not secret. */
     public const OFF = 'taxmod_nexar_off';
+    /** Taxmod Stock names the numbers of a whole demand before asking per position (Stefan 16.12. «längere BOM»). */
+    public const PREFETCH = 'taxmod_supplier_offers_prefetch';
 
     public static function boot(): void
     {
@@ -47,6 +49,7 @@ final class Plugin
             }
 
             add_filter('taxmod_supplier_offers', [self::class, 'offers'], 20, 2);
+            add_action(self::PREFETCH, [self::class, 'prefetch'], 10, 1);
             add_filter('taxmod_config_tabs', static fn (array $tabs): array => $tabs + [self::TAB => [
                 'title'   => 'Nexar',
                 'version' => self::VERSION,
@@ -79,6 +82,24 @@ final class Plugin
         }
 
         return $offers;
+    }
+
+    /**
+     * The numbers of a whole demand asked in few BOM calls; a refusal is left to the searches per position, which say it.
+     *
+     * @param mixed $queries list of numbers; `mixed` as a hook passes what its caller gives
+     */
+    public static function prefetch(mixed $queries): void
+    {
+        if (! is_array($queries) || self::keys()->values() === null) {
+            return;
+        }
+
+        try {
+            self::client()->prefetch(array_values(array_filter($queries, 'is_string')));
+        } catch (NexarApiError) {
+            return;
+        }
     }
 
     /** The keys (never shown again once stored), the distributors and a test search, which writes nothing. */
