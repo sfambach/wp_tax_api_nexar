@@ -9,8 +9,9 @@ Nexar (Octopart) connection for the [Taxonomy Modeller](https://github.com/sfamb
   `TAXNEXAR_CLIENT_SECRET` in wp-config.php — the purchasing page «Einkauf» of [Taxmod Stock](https://github.com/sfambach/wp_tax_stock)
   shows the offers of the **authorized distributors** Nexar knows (Mouser, DigiKey, Farnell, TME …; not Reichelt) per position
   (filter `taxmod_supplier_offers`, D-1027 E6). Each offer goes out **under the distributor's name**, so it lands in that shop's
-  column; Nexar's spellings are mapped to the register's (`Digi-Key` → `DigiKey`). An optional list «Distributors» keeps only
-  the named ones. The filter runs after the own supplier modules (priority 20): where Mouser's own API already offers the same
+  column; Nexar's spellings are mapped to the register's (`Digi-Key` → `DigiKey`). The tab has a **checklist of the
+  distributors** (the usual ones plus every one Nexar has brought so far); **Mouser is off from the start**, as it has a module
+  of its own. A distributor not yet listed is shown until it is switched off. The filter runs after the own supplier modules (priority 20): where Mouser's own API already offers the same
   number, that offer stays.
 - Per offer: order number, maker and maker number, stock, minimum and multiple, and the price breaks **as read** in the
   distributor's currency (euro when quoted, else the first one; the modeller converts, Taxmod Stock picks the break).
@@ -25,7 +26,7 @@ Every shop connection is a module of its own (D-1006,
 ## Setup
 
 1. Activate this module.
-2. *Logistik → Einstellungen → Module → Nexar*: enter the keys under «API», optionally the distributors, and try the test search.
+2. *Logistik → Einstellungen → Module → Nexar*: enter the keys under «API», tick the distributors and try the test search.
 
 ## Development
 

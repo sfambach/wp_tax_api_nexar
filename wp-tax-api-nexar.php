@@ -3,7 +3,7 @@
 /**
  * Plugin Name:       Taxmod Nexar
  * Description:       Nexar (Octopart) for the Taxonomy Modeller: offers of many authorized distributors over the Nexar supply API for the purchasing page.
- * Version:           0.0.1
+ * Version:           0.0.2
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Stefan Fambach (SteFam), Claude (Anthropic AI)
