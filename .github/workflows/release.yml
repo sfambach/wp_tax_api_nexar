@@ -1,0 +1,71 @@
+name: Build and Package Plugin
+
+# Run via Actions → Run workflow. The tag points to a commit on branch `release` that carries
+# vendor/ (Composer autoloader) and leaves out the dev folders, so Git Updater can install the
+# tag zipball as it is (D-907).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version tag to create, e.g. v0.0.1'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+
+      - name: Core tests
+        run: |
+          composer install --no-interaction --no-progress
+          php vendor/phpunit/phpunit/phpunit
+
+      - name: Install runtime autoloader
+        run: |
+          rm -rf vendor
+          composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Commit package to release branch
+        id: release_commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B release
+          git rm -r -q --cached --ignore-unmatch tests legacy phpunit.xml.dist
+          rm -rf tests legacy phpunit.xml.dist
+          git add -f vendor
+          git commit -q -m "Release ${{ github.event.inputs.tag }} (packaged)"
+          git push -f origin release
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create ZIP
+        run: |
+          mkdir -p ../dist/wp-tax-api-nexar
+          git archive HEAD | tar -x -C ../dist/wp-tax-api-nexar
+          cd ../dist && zip -qr "$GITHUB_WORKSPACE/wp-tax-api-nexar-${{ github.event.inputs.tag }}.zip" wp-tax-api-nexar
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          target_commitish: ${{ steps.release_commit.outputs.sha }}
+          files: wp-tax-api-nexar-${{ github.event.inputs.tag }}.zip
+          name: wp-tax-api-nexar ${{ github.event.inputs.tag }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Announce release to the site
+        env:
+          SITE: ${{ vars.WP_SITE_URL || 'https://www.fambach.net' }}
+        run: curl -fsS -X POST "$SITE/wp-json/github-updater/v1/refresh?repo=${{ github.repository }}" || echo "::warning::Site not notified; it picks the release up within an hour."

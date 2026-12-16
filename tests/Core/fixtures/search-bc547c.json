@@ -1,0 +1,76 @@
+{
+  "data": {
+    "supSearch": {
+      "results": [
+        {
+          "part": {
+            "mpn": "BC547CTA",
+            "shortDescription": "Trans GP BJT NPN 45V 0.1A TO-92",
+            "manufacturer": { "name": "onsemi" },
+            "sellers": [
+              {
+                "company": { "name": "Mouser" },
+                "offers": [
+                  {
+                    "sku": "512-BC547CTA",
+                    "inventoryLevel": 15230,
+                    "moq": 1,
+                    "multipackQuantity": 1,
+                    "packaging": "Ammo Pack",
+                    "clickUrl": "https://octopart.com/click/track?ct=offers&sid=1",
+                    "prices": [
+                      { "quantity": 10, "price": 0.081, "currency": "EUR" },
+                      { "quantity": 1, "price": 0.17, "currency": "EUR" },
+                      { "quantity": 1, "price": 0.19, "currency": "USD" },
+                      { "quantity": 100, "price": 0.042, "currency": "EUR" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "company": { "name": "Digi-Key" },
+                "offers": [
+                  {
+                    "sku": "BC547CTACT-ND",
+                    "inventoryLevel": 12130,
+                    "moq": 1,
+                    "multipackQuantity": null,
+                    "packaging": "Cut Tape",
+                    "clickUrl": "https://octopart.com/click/track?ct=offers&sid=2",
+                    "prices": [
+                      { "quantity": 1, "price": 0.21, "currency": "USD" },
+                      { "quantity": 10, "price": 0.137, "currency": "USD" }
+                    ]
+                  },
+                  {
+                    "sku": "BC547CTACT-ND",
+                    "inventoryLevel": 12130,
+                    "moq": 1,
+                    "packaging": "Cut Tape",
+                    "clickUrl": "",
+                    "prices": []
+                  }
+                ]
+              },
+              {
+                "company": { "name": "Farnell" },
+                "offers": [
+                  {
+                    "sku": "9558260",
+                    "inventoryLevel": 0,
+                    "moq": 5,
+                    "multipackQuantity": 5,
+                    "packaging": null,
+                    "clickUrl": "https://octopart.com/click/track?ct=offers&sid=3",
+                    "prices": [ { "quantity": 5, "price": "0.196", "currency": "EUR" } ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        { "part": null }
+      ]
+    }
+  }
+}

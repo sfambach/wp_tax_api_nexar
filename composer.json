@@ -1,0 +1,37 @@
+{
+    "name": "sfambach/wp-tax-api-nexar",
+    "description": "Taxmod Nexar — offers of many distributors (Nexar/Octopart) for the purchasing page of the Taxonomy Modeller.",
+    "type": "wordpress-plugin",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "TaxApiNexar\\Core\\": "src/Core/",
+            "TaxApiNexar\\WordPress\\": "src/WordPress/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "TaxApiNexar\\Tests\\": "tests/"
+        }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10",
+        "sfambach/wp-taxonomy-modeler": "dev-main"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/sfambach/wp-taxonomy-modeler"
+        }
+    ]
+}
