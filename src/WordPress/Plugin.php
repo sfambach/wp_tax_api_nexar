@@ -113,16 +113,14 @@ final class Plugin
         }
 
         $placeholder = $keys->isStored() ? __('stored — leave empty to keep it', 'taxapinexar') : '';
-        $html       .= '<table class="form-table" role="presentation"><tbody>';
-        $html       .= $keys->fromConstant()
-            ? '<tr><td colspan="2">' . esc_html__('The keys come from TAXNEXAR_CLIENT_ID and TAXNEXAR_CLIENT_SECRET in wp-config.php.', 'taxapinexar') . '</td></tr>'
-            : '<tr><th scope="row"><label for="taxapinexar_id">' . esc_html__('Client ID', 'taxapinexar') . '</label></th><td>'
-                . ListPage::field(InputKind::Secret, 'taxapinexar_id', '', ['id' => 'taxapinexar_id', 'size' => 40, 'placeholder' => $placeholder]) . '</td></tr>'
-                . '<tr><th scope="row"><label for="taxapinexar_secret">' . esc_html__('Client secret', 'taxapinexar') . '</label></th><td>'
-                . ListPage::field(InputKind::Secret, 'taxapinexar_secret', '', ['id' => 'taxapinexar_secret', 'size' => 40, 'placeholder' => $placeholder])
-                . '<p class="description">' . esc_html__('From portal.nexar.com › the app › Authorization: client ID and client secret of an app with the «Supply» scope. Both are stored encrypted.', 'taxapinexar') . '</p>'
-                . ($keys->isStored() ? '<p><label>' . ListPage::field(InputKind::Flag, 'taxapinexar_forget') . ' ' . esc_html__('Delete the stored keys', 'taxapinexar') . '</label></p>' : '')
-                . '</td></tr>';
+        $rows = $keys->fromConstant()
+            ? []
+            : [
+                ['label' => __('Client ID', 'taxapinexar'), 'control' => ListPage::field(InputKind::Secret, 'taxapinexar_id', '', ['id' => 'taxapinexar_id', 'size' => 40, 'placeholder' => $placeholder]), 'for' => 'taxapinexar_id'],
+                ['label' => __('Client secret', 'taxapinexar'), 'control' => ListPage::field(InputKind::Secret, 'taxapinexar_secret', '', ['id' => 'taxapinexar_secret', 'size' => 40, 'placeholder' => $placeholder]), 'for' => 'taxapinexar_secret', 'hint' => __('From portal.nexar.com › the app › Authorization: client ID and client secret of an app with the «Supply» scope. Both are stored encrypted.', 'taxapinexar')],
+                ...($keys->isStored() ? [['label' => __('Delete the stored keys', 'taxapinexar'), 'control' => ListPage::field(InputKind::Flag, 'taxapinexar_forget')]] : []),
+            ];
+        $html .= $keys->fromConstant() ? '<p>' . esc_html__('The keys come from TAXNEXAR_CLIENT_ID and TAXNEXAR_CLIENT_SECRET in wp-config.php.', 'taxapinexar') . '</p>' : '';
         $off   = array_map('mb_strtolower', self::off());
         $ticks = '';
 
@@ -131,9 +129,10 @@ final class Plugin
                 . ' ' . esc_html($name) . '</label><br>';
         }
 
-        $html .= '<tr><th scope="row">' . esc_html__('Distributors', 'taxapinexar') . '</th><td><fieldset>' . $ticks . '</fieldset>'
-            . '<p class="description">' . esc_html__('Offers of the ticked distributors only. A distributor Nexar brings that is not listed yet is shown and added here.', 'taxapinexar') . '</p></td></tr>';
-        $html .= '</tbody></table>';
+        // One settings block for every supplier module (D-1521, design night check 16.12.): name, field, explanation beside it.
+        $rows[] = ['label' => __('Distributors', 'taxapinexar'), 'control' => '<fieldset>' . $ticks . '</fieldset>',
+            'hint' => __('Offers of the ticked distributors only. A distributor Nexar brings that is not listed yet is shown and added here.', 'taxapinexar')];
+        $html .= ListPage::settings($rows);
 
         $query = isset($_GET['taxapinexar_test']) ? sanitize_text_field(wp_unslash((string) $_GET['taxapinexar_test'])) : '';
         $html .= '<h3>' . esc_html__('Test search', 'taxapinexar') . '</h3><p>' . ListPage::field(InputKind::Line, '', $query === '' ? 'BC547' : $query, ['id' => 'taxapinexar_test', 'placeholder' => 'BC547C']) . ' '
@@ -165,7 +164,7 @@ final class Plugin
                 esc_html((string) $offer['stock']), esc_html(self::breaks($offer))];
         }
 
-        return $html . ListPage::grid([[__('Distributor', 'taxapinexar')], [__('Order no.', 'taxapinexar')], [__('Maker', 'taxapinexar')], [__('Description', 'taxapinexar')],
+        return $html . \Taxmod\WordPress\Admin\Table::plain([[__('Distributor', 'taxapinexar')], [__('Order no.', 'taxapinexar')], [__('Maker', 'taxapinexar')], [__('Description', 'taxapinexar')],
             [__('In stock', 'taxapinexar')], [__('Price breaks', 'taxapinexar')]], $rows, __('Nothing found.', 'taxapinexar'));
     }
 
