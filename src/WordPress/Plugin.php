@@ -26,8 +26,8 @@ final class Plugin
      */
     public const MIN_MODELLER = '0.2.343';
     public const TAB     = 'nexar';
-    /** The distributors to keep, comma separated; empty keeps every authorized one. Not secret. */
-    public const SELLERS = 'taxmod_nexar_sellers';
+    /** The distributors switched off in the checklist; absent until first saved, then {@see NexarSearch::OFF}. Not secret. */
+    public const OFF = 'taxmod_nexar_off';
 
     public static function boot(): void
     {
@@ -102,9 +102,16 @@ final class Plugin
                 . '<p class="description">' . esc_html__('From portal.nexar.com › the app › Authorization: client ID and client secret of an app with the «Supply» scope. Both are stored encrypted.', 'taxapinexar') . '</p>'
                 . ($keys->isStored() ? '<p><label>' . ListPage::field(InputKind::Flag, 'taxapinexar_forget') . ' ' . esc_html__('Delete the stored keys', 'taxapinexar') . '</label></p>' : '')
                 . '</td></tr>';
-        $html .= '<tr><th scope="row"><label for="taxapinexar_sellers">' . esc_html__('Distributors', 'taxapinexar') . '</label></th><td>'
-            . ListPage::field(InputKind::Line, 'taxapinexar_sellers', implode(', ', self::sellers()), ['id' => 'taxapinexar_sellers', 'size' => 60, 'placeholder' => 'Mouser, DigiKey, Farnell, TME'])
-            . '<p class="description">' . esc_html__('Only offers of these distributors, comma separated, as named in the contacts. Empty: every authorized distributor.', 'taxapinexar') . '</p></td></tr>';
+        $off   = array_map('mb_strtolower', self::off());
+        $ticks = '';
+
+        foreach (NexarSearch::checklist(NexarClient::seen()) as $name) {
+            $ticks .= '<label>' . ListPage::field(InputKind::Flag, 'taxapinexar_on[' . self::slug($name) . ']', in_array(mb_strtolower($name), $off, true) ? '0' : '1')
+                . ' ' . esc_html($name) . '</label><br>';
+        }
+
+        $html .= '<tr><th scope="row">' . esc_html__('Distributors', 'taxapinexar') . '</th><td><fieldset>' . $ticks . '</fieldset>'
+            . '<p class="description">' . esc_html__('Offers of the ticked distributors only. A distributor Nexar brings that is not listed yet is shown and added here.', 'taxapinexar') . '</p></td></tr>';
         $html .= '</tbody></table>';
 
         $query = isset($_GET['taxapinexar_test']) ? sanitize_text_field(wp_unslash((string) $_GET['taxapinexar_test'])) : '';
@@ -149,7 +156,11 @@ final class Plugin
     private static function save(array $post): bool
     {
         $text = static fn (string $name): string => is_string($post[$name] ?? null) ? trim(sanitize_text_field($post[$name])) : '';
-        update_option(self::SELLERS, implode(', ', self::split($text('taxapinexar_sellers'))), false);
+
+        if (is_array($post['taxapinexar_on'] ?? null)) {
+            $on = $post['taxapinexar_on'];
+            update_option(self::OFF, array_values(array_filter(NexarSearch::checklist(NexarClient::seen()), static fn (string $name): bool => ($on[self::slug($name)] ?? '0') !== '1')), false);
+        }
 
         $keys = self::keys();
 
@@ -170,19 +181,21 @@ final class Plugin
 
     private static function client(): NexarClient
     {
-        return new NexarClient(self::keys(), self::sellers());
+        return new NexarClient(self::keys(), self::off());
     }
 
-    /** @return list<string> the distributors to keep */
-    private static function sellers(): array
+    /** @return list<string> the distributors switched off */
+    private static function off(): array
     {
-        return self::split((string) get_option(self::SELLERS, ''));
+        $off = get_option(self::OFF, null);
+
+        return is_array($off) ? array_values(array_filter($off, 'is_string')) : NexarSearch::OFF;
     }
 
-    /** @return list<string> */
-    private static function split(string $text): array
+    /** The key of a distributor in the posted checklist. */
+    private static function slug(string $name): string
     {
-        return array_values(array_unique(array_filter(array_map('trim', explode(',', $text)), static fn (string $name): bool => $name !== '')));
+        return substr(md5(mb_strtolower($name)), 0, 12);
     }
 
     private static function message(NexarApiError $e): string
@@ -204,7 +217,7 @@ final class Plugin
     public static function guide(): string
     {
         return '<ol><li>' . esc_html__('Sign in at portal.nexar.com and create an app with access to the supply data (Octopart).', 'taxapinexar') . '</li><li>'
-            . esc_html__('Enter its client ID and client secret under «API», optionally the distributors to keep, and try the test search.', 'taxapinexar') . '</li></ol><p>'
+            . esc_html__('Enter its client ID and client secret under «API», tick the distributors to ask, and try the test search.', 'taxapinexar') . '</li></ol><p>'
             . esc_html__('The purchasing page of Taxmod Stock then shows the offers of the authorized distributors per position, each in its shop column, priced for Germany. A search is kept for a day, as the plan counts parts.', 'taxapinexar') . '</p>';
     }
 

@@ -46,10 +46,30 @@ final class NexarSearchTest extends TestCase
         self::assertSame([[[5, '0.196']], 5, 5, 0], [$offers[2]['breaks'], $offers[2]['min'], $offers[2]['mult'], $offers[2]['stock']]);
     }
 
-    public function testAnOfferIsNotRepeatedAndTheDistributorListFilters(): void
+    public function testAnOfferIsNotRepeatedAndASwitchedOffDistributorIsLeftOut(): void
     {
         self::assertCount(1, array_filter(NexarSearch::offers($this->fixture()), static fn (array $o): bool => $o['number'] === 'BC547CTACT-ND'));
-        self::assertSame(['DigiKey', 'Farnell'], array_column(NexarSearch::offers($this->fixture(), ['digikey', ' Farnell ', '']), 'merchant'));
+        self::assertSame(['DigiKey', 'Farnell'], array_column(NexarSearch::offers($this->fixture(), NexarSearch::OFF), 'merchant'));
+        self::assertSame(['Farnell'], array_column(NexarSearch::offers($this->fixture(), ['mouser', ' DigiKey ']), 'merchant'));
+    }
+
+    public function testMouserIsOffFromTheStart(): void
+    {
+        self::assertSame(['Mouser'], NexarSearch::OFF);
+        self::assertContains('Mouser', NexarSearch::KNOWN);
+    }
+
+    public function testTheChecklistHoldsTheKnownAndTheSeenDistributorsOnce(): void
+    {
+        $seen = NexarSearch::sellers($this->fixture());
+
+        self::assertSame(['Mouser', 'DigiKey', 'Farnell'], $seen);
+
+        $list = NexarSearch::checklist([...$seen, 'Rochester', 'digikey', ' ']);
+
+        self::assertSame(count(NexarSearch::KNOWN) + 1, count($list));
+        self::assertContains('Rochester', $list);
+        self::assertSame($list, NexarSearch::checklist($list));
     }
 
     public function testNexarsSpellingBecomesTheRegisterName(): void

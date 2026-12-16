@@ -27,6 +27,15 @@ final class NexarSearch
     /** Parts asked per search; each brings the offers of every distributor. */
     public const PARTS = 3;
 
+    /**
+     * The distributors the settings list from the start (Stefan 16.12.: a checklist); any other one Nexar brings is added
+     * once seen. All are on but those in {@see OFF}.
+     */
+    public const KNOWN = ['Arrow', 'Avnet', 'Conrad', 'DigiKey', 'Farnell', 'LCSC', 'Mouser', 'Newark', 'RS', 'Rutronik', 'TME', 'Würth Elektronik'];
+
+    /** Off from the start: Mouser has a module of its own (Stefan 16.12. «mouser aus»). */
+    public const OFF = ['Mouser'];
+
     /** Nexar's spelling → the name the shop has in the register, so the offer lands in that shop's column. */
     private const NAMES = ['digi-key' => 'DigiKey', 'digi-key electronics' => 'DigiKey', 'mouser electronics' => 'Mouser', 'tme' => 'TME', 'transfer multisort elektronik' => 'TME'];
 
@@ -93,10 +102,10 @@ GQL;
 
     /**
      * @param array<string, mixed> $answer the decoded JSON
-     * @param list<string>         $only   distributors to keep (register names, case ignored); empty keeps all
+     * @param list<string>         $off    distributors to leave out (register names, case ignored)
      * @return list<array{merchant: string, number: string, maker: string, maker_number: string, description: string, stock: int, breaks: list<array{0: int, 1: float|int|string}>, currency: string, min: int, mult: int, url: string, via: string}>
      */
-    public static function offers(array $answer, array $only = [], string $currency = 'EUR'): array
+    public static function offers(array $answer, array $off = [], string $currency = 'EUR'): array
     {
         $results = $answer['data']['supSearch']['results'] ?? null;
 
@@ -104,7 +113,7 @@ GQL;
             throw NexarApiError::refused(self::errorText($answer) ?? 'no results');
         }
 
-        $keep = array_map(static fn (string $name): string => mb_strtolower(trim($name)), array_filter($only, static fn (string $name): bool => trim($name) !== ''));
+        $skip = array_map(static fn (string $name): string => mb_strtolower(trim($name)), $off);
         $out  = [];
         $seen = [];
 
@@ -118,7 +127,7 @@ GQL;
             foreach ((array) ($part['sellers'] ?? []) as $seller) {
                 $merchant = is_array($seller) ? self::merchant((string) ($seller['company']['name'] ?? '')) : '';
 
-                if ($merchant === '' || ($keep !== [] && ! in_array(mb_strtolower($merchant), $keep, true))) {
+                if ($merchant === '' || in_array(mb_strtolower($merchant), $skip, true)) {
                     continue;
                 }
 
@@ -185,6 +194,50 @@ GQL;
         }
 
         return [$breaks, $currency];
+    }
+
+    /**
+     * The distributors an answer names, as the register knows them — whether their offers are kept or not.
+     *
+     * @param array<string, mixed> $answer
+     * @return list<string>
+     */
+    public static function sellers(array $answer): array
+    {
+        $names = [];
+
+        foreach ((array) ($answer['data']['supSearch']['results'] ?? []) as $result) {
+            foreach (is_array($result) ? (array) ($result['part']['sellers'] ?? []) : [] as $seller) {
+                $name = is_array($seller) ? self::merchant((string) ($seller['company']['name'] ?? '')) : '';
+
+                if ($name !== '') {
+                    $names[$name] = true;
+                }
+            }
+        }
+
+        return array_keys($names);
+    }
+
+    /**
+     * The checklist: the known distributors and those seen, each once (case ignored), sorted.
+     *
+     * @param list<string> $seen
+     * @return list<string>
+     */
+    public static function checklist(array $seen): array
+    {
+        $names = [];
+
+        foreach ([...self::KNOWN, ...$seen] as $name) {
+            $name = trim($name);
+            $names[mb_strtolower($name)] ??= $name;
+        }
+
+        unset($names['']);
+        ksort($names);
+
+        return array_values($names);
     }
 
     /** A distributor's name as the register knows it. */

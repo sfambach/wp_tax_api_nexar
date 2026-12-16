@@ -28,8 +28,11 @@ final class NexarClient
 
     private readonly HttpTransport $transport;
 
-    /** @param list<string> $only distributors to keep, empty for all authorized ones */
-    public function __construct(private readonly StoredSecrets $keys, private readonly array $only = [], ?HttpTransport $transport = null)
+    /** The distributors met in answers, for the settings' checklist. Not secret. */
+    public const SEEN = 'taxmod_nexar_seen';
+
+    /** @param list<string> $off distributors to leave out */
+    public function __construct(private readonly StoredSecrets $keys, private readonly array $off = [], ?HttpTransport $transport = null)
     {
         // D-1713: the supplier's limits on the modeller's port; no brake of the module's own.
         $this->transport = $transport ?? WpHttpTransport::limited(
@@ -55,13 +58,33 @@ final class NexarClient
                 'Accept'        => 'application/json',
                 'Authorization' => 'Bearer ' . $this->token(),
             ], (string) wp_json_encode($body))));
-            $offers = NexarSearch::offers($answer, $this->only);
+            $offers = NexarSearch::offers($answer, $this->off);
             set_transient($cache, $answer, self::CACHE);
+            self::remember(NexarSearch::sellers($answer));
 
             return $offers;
         }
 
-        return NexarSearch::offers($answer, $this->only);
+        return NexarSearch::offers($answer, $this->off);
+    }
+
+    /** @return list<string> the distributors met so far */
+    public static function seen(): array
+    {
+        $seen = get_option(self::SEEN, []);
+
+        return is_array($seen) ? array_values(array_filter($seen, 'is_string')) : [];
+    }
+
+    /** @param list<string> $names */
+    private static function remember(array $names): void
+    {
+        $seen = self::seen();
+        $next = NexarSearch::checklist([...$seen, ...$names]);
+
+        if (count($next) !== count(NexarSearch::checklist($seen))) {
+            update_option(self::SEEN, array_values(array_diff($next, NexarSearch::KNOWN)), false);
+        }
     }
 
     private function token(): string
