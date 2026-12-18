@@ -26,6 +26,13 @@ jobs:
           php-version: '8.2'
           tools: composer
 
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.json', 'composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
       - name: Core tests
         run: |
           composer install --no-interaction --no-progress

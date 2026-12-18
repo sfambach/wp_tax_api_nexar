@@ -31,7 +31,8 @@
     "repositories": [
         {
             "type": "vcs",
-            "url": "https://github.com/sfambach/wp-taxonomy-modeler"
+            "url": "https://github.com/sfambach/wp-taxonomy-modeler",
+            "no-api": true
         }
     ]
 }
